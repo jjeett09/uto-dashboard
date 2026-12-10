@@ -7,11 +7,10 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="uto-build" content="2026-09-03-rm-v23-uuid-noindex">
+<meta name="uto-build" content="2026-12-10-frontend-security">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=1280, initial-scale=0.30, minimum-scale=0.20, maximum-scale=3.0">
 <title>UTO Capital Management Dashboard</title>
-<!-- DATA-SAFE BUILD: localStorage keys above are permanent and must not be renamed in future design updates. -->
 <style>
 :root{--bg:#000;--panel:#050505;--line:#29313c;--text:#fff;--muted:#9aa8bd;--blue:#00a9ff;--orange:#ff9700;--green:#16e58f;--purple:#a45cff;--yellow:#ffd400;--pink:#ff2aa8}
 *{box-sizing:border-box}
@@ -2797,7 +2796,42 @@ body.viewer-mode .sales-withdrawal-cell .withdrawal-cell-add{display:none}
 }
 
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const dashboardCache = new Map();
+
+function clearLegacyDashboardCache() {
+  // These keys held business data in previous builds. Keep preferences and Auth storage.
+  const legacyKeys = [
+    "utoCapitalManagementMonthlyDataV1",
+    "utoCapitalManagementMonthlyDataBackupV1",
+    "utoPartnerMonthlyDataV1",
+    "utoPartnerMonthlyDataBackupV1",
+    "utoMarketingMonthlyDataV1",
+    "utoSocialMonthlyDataV1",
+    "utoTrustpilotMonthlyDataV1",
+    "utoMeetingSnapshotsV1",
+    "utoSalesDepositLedgerV1",
+    "utoSalesWithdrawalLedgerV1",
+    "utoWeeklySalesTargetsV1",
+    "utoRmAccountsLocalV1",
+    "utoRmSnapshotsLocalV1",
+    "utoRmSecurityLocalV1"
+  ];
+  try {
+    legacyKeys.forEach(key => localStorage.removeItem(key));
+  } catch (error) {
+    console.warn("Could not clear the old dashboard cache", error);
+  }
+  try {
+    sessionStorage.removeItem("utoSharedCloudSig");
+    sessionStorage.removeItem("utoSharedCloudReloadAt");
+  } catch (error) {
+    console.warn("Could not clear the old sync cache", error);
+  }
+}
+clearLegacyDashboardCache();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
 
 <script>
 (() => {
@@ -2832,7 +2866,7 @@ body.viewer-mode .sales-withdrawal-cell .withdrawal-cell-add{display:none}
   };
 
   function salesMetrics(override=null){
-    const store=clone(safeParse(localStorage.getItem(SALES_KEY),{}));
+    const store=clone(safeParse(dashboardCache.get(SALES_KEY),{}));
     const month=override?.month || activeMonth("utoCapitalCurrentMonth",store);
     if(override?.team && month){
       store[month]={...(store[month]||{}),team:clone(override.team)};
@@ -2853,7 +2887,7 @@ body.viewer-mode .sales-withdrawal-cell .withdrawal-cell-add{display:none}
   }
 
   function partnerMetrics(override=null){
-    const store=clone(safeParse(localStorage.getItem(PARTNER_KEY),{}));
+    const store=clone(safeParse(dashboardCache.get(PARTNER_KEY),{}));
     const month=override?.month || activeMonth("utoPartnerCurrentMonth",store);
     if(override?.partners && month){
       store[month]={...(store[month]||{}),partners:clone(override.partners)};
@@ -2874,7 +2908,7 @@ body.viewer-mode .sales-withdrawal-cell .withdrawal-cell-add{display:none}
   }
 
   function marketingMetrics(override=null){
-    const store=clone(safeParse(localStorage.getItem(MARKETING_KEY),{}));
+    const store=clone(safeParse(dashboardCache.get(MARKETING_KEY),{}));
     const month=override?.month || activeMonth("utoMarketingCurrentMonth",store);
     if(month && (override?.campaigns || override?.totalRegistrations!==undefined)){
       const current={...(store[month]||{})};
@@ -2913,7 +2947,7 @@ body.viewer-mode .sales-withdrawal-cell .withdrawal-cell-add{display:none}
   }
 
   function socialMetrics(override=null){
-    const store=clone(safeParse(localStorage.getItem(SOCIAL_KEY),{}));
+    const store=clone(safeParse(dashboardCache.get(SOCIAL_KEY),{}));
     const month=override?.month || activeMonth("utoSocialCurrentMonth",store);
     if(override?.channels && month){
       store[month]={...(store[month]||{}),channels:clone(override.channels)};
@@ -2952,7 +2986,7 @@ body.viewer-mode .sales-withdrawal-cell .withdrawal-cell-add{display:none}
   }
 
   function trustpilotMetrics(override=null){
-    const store=clone(safeParse(localStorage.getItem(TRUSTPILOT_KEY),{}));
+    const store=clone(safeParse(dashboardCache.get(TRUSTPILOT_KEY),{}));
     const month=override?.month || activeMonth("utoTrustpilotCurrentMonth",store);
     if(month && (override?.employees || override?.totalReviews!==undefined)){
       const current={...(store[month]||{})};
@@ -2988,7 +3022,7 @@ body.viewer-mode .sales-withdrawal-cell .withdrawal-cell-add{display:none}
   };
 
   window.utoGetMeetingState=function(){
-    const state=safeParse(localStorage.getItem(MEETING_KEY),{});
+    const state=safeParse(dashboardCache.get(MEETING_KEY),{});
     const legacy=[state?.last,state?.previous].filter(Boolean);
     const rawHistory=Array.isArray(state?.history)?state.history:legacy;
     const seen=new Set();
@@ -3005,7 +3039,7 @@ body.viewer-mode .sales-withdrawal-cell .withdrawal-cell-add{display:none}
   };
 
   window.utoSetMeetingState=function(state){
-    localStorage.setItem(MEETING_KEY,JSON.stringify(state||{version:2,last:null,previous:null,history:[]}));
+    dashboardCache.set(MEETING_KEY,JSON.stringify(state||{version:2,last:null,previous:null,history:[]}));
     window.utoUpdateMeetingHeader?.();
     window.utoRenderMeetingHistory?.();
     window.dispatchEvent(new Event("uto-meeting-state-changed"));
@@ -3157,7 +3191,7 @@ body.viewer-mode .sales-withdrawal-cell .withdrawal-cell-add{display:none}
     buttons.forEach(b=>{b.disabled=true;b.dataset.oldText=b.textContent;b.textContent="Saving…";});
 
     try{
-      // Let each dashboard write its current in-memory values to localStorage first.
+      // Update the snapshot cache with each dashboard's current values first.
       window.dispatchEvent(new Event("uto-before-meeting-snapshot"));
       await new Promise(r=>setTimeout(r,25));
       if(typeof window.utoPrepareMeetingSnapshot==="function"){
@@ -3187,7 +3221,7 @@ body.viewer-mode .sales-withdrawal-cell .withdrawal-cell-add{display:none}
         }
       }
 
-      localStorage.setItem(MEETING_KEY,JSON.stringify(next));
+      dashboardCache.set(MEETING_KEY,JSON.stringify(next));
       window.utoUpdateMeetingHeader();
       window.utoRenderMeetingHistory?.();
       window.dispatchEvent(new Event("uto-meeting-state-changed"));
@@ -3282,9 +3316,9 @@ body.viewer-mode .sales-withdrawal-cell .withdrawal-cell-add{display:none}
   });
 })();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
 </head>
-<body>
+<body class="viewer-mode">
 <div class="app-shell">
   <button class="menu-btn" id="menuBtn" aria-label="Open dashboard menu">☰</button>
   <div class="overlay" id="overlay"></div>
@@ -3304,7 +3338,7 @@ body.viewer-mode .sales-withdrawal-cell .withdrawal-cell-add{display:none}
       <div class="cloud-status">
         <div class="cloud-status-line"><span class="cloud-dot" id="cloudDot"></span><span id="cloudStatus">Connecting…</span></div>
         <div class="cloud-sub" id="cloudUser">Viewer mode</div>
-        <div class="cloud-sub" id="buildBadge">Build 2026-09-03-rm-v23-uuid-noindex · not verified yet</div>
+        <div class="cloud-sub" id="buildBadge">Build 2026-12-10-frontend-security · not verified yet</div>
         <div class="multiuser-badge" id="multiuserBadge">Checking multi-user sync…</div>
         <div class="admin-actions">
           <button class="admin-btn primary" id="adminLoginBtn" type="button">🔐 Admin Login</button>
@@ -3726,15 +3760,7 @@ body.viewer-mode .sales-withdrawal-cell .withdrawal-cell-add{display:none}
 </div>
 
 <script>
-let team=[
- {id:"m1",name:"Mark",registrations:0,target:10000,sales:800,deposits:2,withdrawal:0,weeklyGoal:0},
- {id:"m2",name:"Charlie",registrations:0,target:70000,sales:600,deposits:2,withdrawal:0,weeklyGoal:0},
- {id:"m3",name:"Jeremiah",registrations:0,target:10000,sales:100,deposits:1,withdrawal:0,weeklyGoal:0},
- {id:"m4",name:"Isaac",registrations:0,target:20000,sales:100,deposits:1,withdrawal:0,weeklyGoal:0},
- {id:"m5",name:"George",registrations:0,target:10000,sales:0,deposits:0,withdrawal:0,weeklyGoal:0},
- {id:"m6",name:"Harsh",registrations:0,target:10000,sales:0,deposits:0,withdrawal:0,weeklyGoal:0},
- {id:"m7",name:"Lunga",registrations:0,target:5000,sales:0,deposits:0,withdrawal:0,weeklyGoal:0}
-];
+let team=[];
 const money=n=>"$"+Number(n).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:2});
 function formatUSD0(n){
  return "$"+Math.round(Number(n)||0).toLocaleString("en-US");
@@ -3921,17 +3947,40 @@ function render(){
    el.className="grid person"+(i===0?" first":"");
    el.innerHTML=`
     <div class="rank" style="color:${performanceColor(p)}">#${i+1}</div>
-    <div><div class="name">${p.name}</div></div>
-    <div><input class="target-input" type="text" inputmode="numeric" value="${formatUSD0(p.target)}" onfocus="this.value=String(p.target)" onblur="changeTargetById('${p.id}',this)"></div>
-    <div><button class="sales-deposit-cell" type="button" onclick="window.openDepositModal?.('${p.id}')" aria-label="${p.name} deposit history"><span class="deposit-cell-value">${money(p.sales)}</span><span class="deposit-cell-add">+</span></button></div>
+    <div><div class="name"></div></div>
+    <div><input class="target-input" type="text" inputmode="numeric" value="${formatUSD0(p.target)}"></div>
+    <div><button class="sales-deposit-cell" type="button"><span class="deposit-cell-value">${money(p.sales)}</span><span class="deposit-cell-add">+</span></button></div>
     <div class="daily-delta ${dailyClass(dailyDelta(p,'sales'))}">${formatDailyMoney(dailyDelta(p,'sales'))}<small>change since last meeting snapshot</small></div>
     <div class="reach-pct" style="color:${performanceColor(p)}">${reach.toFixed(2)}%</div>
-    <div><input class="weekly-goal-input" type="text" inputmode="numeric" value="${formatUSD0(p.weeklyGoal||0)}" onfocus="this.value=String(p.weeklyGoal||0)" onblur="changeWeeklyGoalById('${p.id}',this)" aria-label="${p.name} weekly goal"></div>
+    <div><input class="weekly-goal-input" type="text" inputmode="numeric" value="${formatUSD0(p.weeklyGoal||0)}"></div>
     <div class="reach-pct" style="color:${weeklyReachColor}">${weeklyReach===null?"—":weeklyReach.toFixed(2)+"%"}</div>
-    <div><button class="sales-deposit-count" type="button" onclick="window.openDepositModal?.('${p.id}')" aria-label="${p.name} deposit count and history">${Number(p.deposits||0).toLocaleString("en-US")}</button></div>
-    <div><button class="sales-withdrawal-cell" type="button" onclick="window.openWithdrawalModal?.('${p.id}')" aria-label="${p.name} withdrawal history"><span class="withdrawal-cell-value">${money(withdrawal)}</span><span class="withdrawal-cell-add">+</span></button></div>
+    <div><button class="sales-deposit-count" type="button">${Number(p.deposits||0).toLocaleString("en-US")}</button></div>
+    <div><button class="sales-withdrawal-cell" type="button"><span class="withdrawal-cell-value">${money(withdrawal)}</span><span class="withdrawal-cell-add">+</span></button></div>
     <div class="net-total" style="color:${netTotalColor}">${money(netTotal)}</div>
-    <div><button class="remove-member" type="button" title="Remove member" onclick="removeMember('${p.id}')">×</button></div>`;
+    <div><button class="remove-member" type="button" title="Remove member">×</button></div>`;
+   el.querySelector(".name").textContent=p.name;
+
+   const target=el.querySelector(".target-input");
+   target.addEventListener("focus",()=>{target.value=String(p.target)});
+   target.addEventListener("blur",()=>changeTargetById(p.id,target));
+
+   const weeklyGoalInput=el.querySelector(".weekly-goal-input");
+   weeklyGoalInput.setAttribute("aria-label",p.name+" weekly goal");
+   weeklyGoalInput.addEventListener("focus",()=>{weeklyGoalInput.value=String(p.weeklyGoal||0)});
+   weeklyGoalInput.addEventListener("blur",()=>changeWeeklyGoalById(p.id,weeklyGoalInput));
+
+   const salesCell=el.querySelector(".sales-deposit-cell");
+   salesCell.setAttribute("aria-label",p.name+" deposit history");
+   salesCell.addEventListener("click",()=>window.openDepositModal?.(p.id));
+
+   const depositCount=el.querySelector(".sales-deposit-count");
+   depositCount.setAttribute("aria-label",p.name+" deposit count and history");
+   depositCount.addEventListener("click",()=>window.openDepositModal?.(p.id));
+
+   const withdrawalCell=el.querySelector(".sales-withdrawal-cell");
+   withdrawalCell.setAttribute("aria-label",p.name+" withdrawal history");
+   withdrawalCell.addEventListener("click",()=>window.openWithdrawalModal?.(p.id));
+   el.querySelector(".remove-member").addEventListener("click",()=>removeMember(p.id));
    rows.appendChild(el);
  });
  renderTodaySummary();
@@ -4100,8 +4149,7 @@ document.getElementById("newMemberName").addEventListener("keydown",(e)=>{
 });
 
 
-const MONTH_STORAGE_KEY="utoCapitalManagementMonthlyDataV1"; // PERMANENT: do not change between deployments
-const MONTH_BACKUP_KEY="utoCapitalManagementMonthlyDataBackupV1";
+const MONTH_STORAGE_KEY="utoCapitalManagementMonthlyDataV1";
 let currentMonth=localStorage.getItem("utoCapitalCurrentMonth") || "2026-08";
 try{
  if(!localStorage.getItem("utoCapitalCurrentMonth")){
@@ -4130,7 +4178,7 @@ function saveCurrentMonth(){
    team:cloneData(team),
    countries:cloneData(countries)
  };
- try{const payload=JSON.stringify(monthStore);localStorage.setItem(MONTH_STORAGE_KEY,payload);localStorage.setItem(MONTH_BACKUP_KEY,payload);}catch(e){}
+ try{const payload=JSON.stringify(monthStore);dashboardCache.set(MONTH_STORAGE_KEY,payload);}catch(e){}
 }
 function makeBlankMonth(){
  return {
@@ -4153,19 +4201,9 @@ function makeBlankMonth(){
 }
 function loadMonthStore(){
  try{
-   const saved=localStorage.getItem(MONTH_STORAGE_KEY) || localStorage.getItem(MONTH_BACKUP_KEY);
+   const saved=dashboardCache.get(MONTH_STORAGE_KEY);
    if(saved) monthStore=JSON.parse(saved)||{};
  }catch(e){monthStore={};}
-
- // Defaults are used ONLY when this browser has never stored dashboard data.
- if(Object.keys(monthStore).length===0){
-   monthStore["2026-08"]={team:cloneData(team),countries:cloneData(countries)};
-   try{
-     const payload=JSON.stringify(monthStore);
-     localStorage.setItem(MONTH_STORAGE_KEY,payload);
-     localStorage.setItem(MONTH_BACKUP_KEY,payload);
-   }catch(e){}
- }
 }
 function applyMonth(monthKey){
  saveCurrentMonth();
@@ -4191,14 +4229,14 @@ function applyMonth(monthKey){
  render();
  renderCountries();
 
- try{const payload=JSON.stringify(monthStore);localStorage.setItem(MONTH_STORAGE_KEY,payload);localStorage.setItem(MONTH_BACKUP_KEY,payload);}catch(e){}
+ try{const payload=JSON.stringify(monthStore);dashboardCache.set(MONTH_STORAGE_KEY,payload);}catch(e){}
 }
 function persistMonthAfterEdit(){
  monthStore[currentMonth]={
    team:cloneData(team),
    countries:cloneData(countries)
  };
- try{const payload=JSON.stringify(monthStore);localStorage.setItem(MONTH_STORAGE_KEY,payload);localStorage.setItem(MONTH_BACKUP_KEY,payload);}catch(e){}
+ try{const payload=JSON.stringify(monthStore);dashboardCache.set(MONTH_STORAGE_KEY,payload);}catch(e){}
 }
 
 loadMonthStore();
@@ -4223,9 +4261,6 @@ document.getElementById("monthPicker").addEventListener("change",(e)=>{
 });
 
 
-window.addEventListener("beforeunload",()=>{
- try{persistMonthAfterEdit();}catch(e){}
-});
 window.addEventListener("uto-before-meeting-snapshot",()=>{try{persistMonthAfterEdit();}catch(e){}});
 window.addEventListener("uto-meeting-state-changed",()=>{try{render();}catch(e){}});
 window.addEventListener("uto-realtime-dashboard-updated",e=>{
@@ -4283,11 +4318,10 @@ window.addEventListener("uto-realtime-dashboard-updated",e=>{
      };
      try{
        const payload=JSON.stringify(monthStore);
-       localStorage.setItem(MONTH_STORAGE_KEY,payload);
-       localStorage.setItem(MONTH_BACKUP_KEY,payload);
+       dashboardCache.set(MONTH_STORAGE_KEY,payload);
      }catch(err){}
    }else{
-     const latest=JSON.parse(localStorage.getItem(MONTH_STORAGE_KEY)||"{}")||{};
+     const latest=JSON.parse(dashboardCache.get(MONTH_STORAGE_KEY)||"{}")||{};
      if(!latest[currentMonth]) return;
      monthStore=latest;
      team=cloneData(latest[currentMonth].team||[]);
@@ -4464,9 +4498,9 @@ window.addEventListener("DOMContentLoaded",()=>{
   const esc=v=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const depMoney=n=>"$"+Number(n||0).toLocaleString("en-US",{maximumFractionDigits:2});
   const localRows=()=>{
-    try{return JSON.parse(localStorage.getItem(DEPOSIT_LOCAL_KEY)||"[]")||[]}catch(e){return []}
+    try{return JSON.parse(dashboardCache.get(DEPOSIT_LOCAL_KEY)||"[]")||[]}catch(e){return []}
   };
-  const saveLocalRows=rows=>{try{localStorage.setItem(DEPOSIT_LOCAL_KEY,JSON.stringify(rows||[]))}catch(e){}};
+  const saveLocalRows=rows=>{try{dashboardCache.set(DEPOSIT_LOCAL_KEY,JSON.stringify(rows||[]))}catch(e){}};
 
   function monthName(month){
     const [y,m]=String(month).split("-").map(Number);
@@ -4848,9 +4882,9 @@ window.addEventListener("DOMContentLoaded",()=>{
   const esc=v=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const wdMoney=n=>"$"+Number(n||0).toLocaleString("en-US",{maximumFractionDigits:2});
   const localRows=()=>{
-    try{return JSON.parse(localStorage.getItem(WITHDRAWAL_LOCAL_KEY)||"[]")||[]}catch(e){return []}
+    try{return JSON.parse(dashboardCache.get(WITHDRAWAL_LOCAL_KEY)||"[]")||[]}catch(e){return []}
   };
-  const saveLocalRows=rows=>{try{localStorage.setItem(WITHDRAWAL_LOCAL_KEY,JSON.stringify(rows||[]))}catch(e){}};
+  const saveLocalRows=rows=>{try{dashboardCache.set(WITHDRAWAL_LOCAL_KEY,JSON.stringify(rows||[]))}catch(e){}};
 
   function monthName(month){
     const [y,m]=String(month).split("-").map(Number);
@@ -5316,7 +5350,7 @@ window.addEventListener("DOMContentLoaded",()=>{
   if(picker) picker.value=weeklyMonth;
 
   function parseStore(key){
-    try{return JSON.parse(localStorage.getItem(key)||"{}")||{}}catch(e){return {}}
+    try{return JSON.parse(dashboardCache.get(key)||"{}")||{}}catch(e){return {}}
   }
   function money(n){
     return "$"+Number(n||0).toLocaleString("en-US",{maximumFractionDigits:2});
@@ -5358,13 +5392,13 @@ window.addEventListener("DOMContentLoaded",()=>{
     return Math.floor((info.firstDow+(day-1))/7)+1;
   }
   function localDeposits(){
-    try{return JSON.parse(localStorage.getItem(DEPOSIT_LOCAL_KEY)||"[]")||[]}catch(e){return []}
+    try{return JSON.parse(dashboardCache.get(DEPOSIT_LOCAL_KEY)||"[]")||[]}catch(e){return []}
   }
   function localTargets(){
-    try{return JSON.parse(localStorage.getItem(WEEKLY_TARGETS_KEY)||"[]")||[]}catch(e){return []}
+    try{return JSON.parse(dashboardCache.get(WEEKLY_TARGETS_KEY)||"[]")||[]}catch(e){return []}
   }
   function saveLocalTargets(rows){
-    try{localStorage.setItem(WEEKLY_TARGETS_KEY,JSON.stringify(rows||[]))}catch(e){}
+    try{dashboardCache.set(WEEKLY_TARGETS_KEY,JSON.stringify(rows||[]))}catch(e){}
   }
   function latestRosterSourceMonth(store,targetMonth){
     const months=Object.keys(store||{})
@@ -6015,9 +6049,9 @@ window.addEventListener("DOMContentLoaded",()=>{
   const clone=v=>JSON.parse(JSON.stringify(v));
 
   function parseLocal(key,fallback){
-    try{return JSON.parse(localStorage.getItem(key)||"")||fallback}catch(e){return fallback}
+    try{return JSON.parse(dashboardCache.get(key)||"")||fallback}catch(e){return fallback}
   }
-  function saveLocal(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch(e){}}
+  function saveLocal(key,value){dashboardCache.set(key,JSON.stringify(value))}
   function localSecurity(){
     let s=parseLocal(RM_LOCAL_SECURITY_KEY,null);
     if(!s){
@@ -7348,13 +7382,10 @@ window.addEventListener("DOMContentLoaded",()=>{
     if(pLogo) pLogo.src=salesLogo.src;
   }
 
-  const PARTNER_STORAGE_KEY="utoPartnerMonthlyDataV1"; // PERMANENT: do not change between deployments
-  const PARTNER_BACKUP_KEY="utoPartnerMonthlyDataBackupV1";
+  const PARTNER_STORAGE_KEY="utoPartnerMonthlyDataV1";
   let partnerCurrentMonth=localStorage.getItem("utoPartnerCurrentMonth") || "2026-08";
   let partnerMonthStore={};
-  let partners=[
-    {id:"p1",name:"LUX",target:25000,sales:100,registrations:34,activeClients:0,deposits:2,withdrawal:0}
-  ];
+  let partners=[];
 
   const pMoney=n=>"$"+Number(n).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:2});
   const pColor=p=>Number(p.sales)>0?"#16e58f":"#ff3b45";
@@ -7495,7 +7526,7 @@ window.addEventListener("DOMContentLoaded",()=>{
 
   function savePartnerMonth(){
     partnerMonthStore[partnerCurrentMonth]={partners:clone(partners)};
-    try{const payload=JSON.stringify(partnerMonthStore);localStorage.setItem(PARTNER_STORAGE_KEY,payload);localStorage.setItem(PARTNER_BACKUP_KEY,payload);}catch(e){}
+    try{const payload=JSON.stringify(partnerMonthStore);dashboardCache.set(PARTNER_STORAGE_KEY,payload);}catch(e){}
   }
 
   function renderPartner(){
@@ -7536,17 +7567,30 @@ window.addEventListener("DOMContentLoaded",()=>{
       row.className="grid person"+(i===0?" first":"");
       row.innerHTML=`
         <div class="rank" style="color:${pColor(p)}">#${i+1}</div>
-        <div><div class="name">${p.name}</div></div>
-        <div><input class="target-input" type="text" inputmode="numeric" value="${pMoney(p.target)}" onfocus="this.value=String(${p.target})" data-id="${p.id}" data-role="target"></div>
-        <div class="inputs"><input class="${p.sales>0?'sales-positive':'sales-zero'}" type="number" min="0" value="${p.sales}" data-id="${p.id}" data-role="sales"></div>
+        <div><div class="name"></div></div>
+        <div><input class="target-input" type="text" inputmode="numeric" value="${pMoney(p.target)}" data-role="target"></div>
+        <div class="inputs"><input class="${p.sales>0?'sales-positive':'sales-zero'}" type="number" min="0" data-role="sales"></div>
         <div class="daily-delta ${pDailyClass(pDailyDelta(p,'sales'))}">${pDailyMoney(pDailyDelta(p,'sales'))}<small>change since last meeting snapshot</small></div>
         <div class="partner-reach-pct" style="color:${pColor(p)}">${reach.toFixed(2)}%</div>
-        <div><input class="depinput" type="number" min="0" step="1" value="${p.registrations||0}" data-id="${p.id}" data-role="registrations"></div>
-        <div><input class="depinput active-clients-input" type="number" min="0" step="1" max="${Math.max(0,Number(p.deposits)||0)}" value="${p.activeClients||0}" data-id="${p.id}" data-role="activeClients" aria-label="${p.name} active clients"></div>
-        <div><input class="depinput" type="number" min="0" step="1" value="${p.deposits}" data-id="${p.id}" data-role="deposits"></div>
-        <div class="inputs partner-withdrawal-input"><span>$</span><input type="number" min="0" step="0.01" value="${withdrawal}" data-id="${p.id}" data-role="withdrawal" aria-label="${p.name} withdrawal"></div>
+        <div><input class="depinput" type="number" min="0" step="1" data-role="registrations"></div>
+        <div><input class="depinput active-clients-input" type="number" min="0" step="1" max="${Math.max(0,Number(p.deposits)||0)}" data-role="activeClients"></div>
+        <div><input class="depinput" type="number" min="0" step="1" data-role="deposits"></div>
+        <div class="inputs partner-withdrawal-input"><span>$</span><input type="number" min="0" step="0.01" value="${withdrawal}" data-role="withdrawal"></div>
         <div class="partner-net-total" style="color:${netTotalColor}">${pMoney(netTotal)}</div>
-        <div><button class="remove-member" type="button" data-id="${p.id}" data-role="remove">×</button></div>`;
+        <div><button class="remove-member" type="button" data-role="remove">×</button></div>`;
+      row.querySelector(".name").textContent=p.name;
+      row.querySelectorAll("[data-role]").forEach(control=>{
+        control.dataset.id=p.id;
+      });
+      const targetInput=row.querySelector('[data-role="target"]');
+      targetInput.addEventListener("focus",()=>{targetInput.value=String(p.target)});
+      row.querySelector('[data-role="sales"]').value=p.sales??"";
+      row.querySelector('[data-role="registrations"]').value=p.registrations||0;
+      row.querySelector('[data-role="deposits"]').value=p.deposits??"";
+      const activeClients=row.querySelector('[data-role="activeClients"]');
+      activeClients.value=p.activeClients||0;
+      activeClients.setAttribute("aria-label",p.name+" active clients");
+      row.querySelector('[data-role="withdrawal"]').setAttribute("aria-label",p.name+" withdrawal");
       box.appendChild(row);
     });
 
@@ -7604,17 +7648,9 @@ window.addEventListener("DOMContentLoaded",()=>{
   }
 
   try{
-    const saved=localStorage.getItem(PARTNER_STORAGE_KEY) || localStorage.getItem(PARTNER_BACKUP_KEY);
+    const saved=dashboardCache.get(PARTNER_STORAGE_KEY);
     if(saved) partnerMonthStore=JSON.parse(saved)||{};
   }catch(e){}
-  if(Object.keys(partnerMonthStore).length===0){
-    partnerMonthStore["2026-08"]={partners:clone(partners)};
-    try{
-      const payload=JSON.stringify(partnerMonthStore);
-      localStorage.setItem(PARTNER_STORAGE_KEY,payload);
-      localStorage.setItem(PARTNER_BACKUP_KEY,payload);
-    }catch(e){}
-  }
   if(partnerMonthStore[partnerCurrentMonth]) partners=clone(partnerMonthStore[partnerCurrentMonth].partners);
 
   window.addEventListener("uto-before-meeting-snapshot",()=>{try{savePartnerMonth();}catch(e){}});
@@ -7623,7 +7659,7 @@ window.addEventListener("DOMContentLoaded",()=>{
     const d=e.detail||{};
     if(d.dashboard!=="partner" || d.month!==partnerCurrentMonth) return;
     try{
-      const latest=JSON.parse(localStorage.getItem(PARTNER_STORAGE_KEY)||"{}")||{};
+      const latest=JSON.parse(dashboardCache.get(PARTNER_STORAGE_KEY)||"{}")||{};
       if(!latest[partnerCurrentMonth]) return;
       partnerMonthStore=latest;
       partners=clone(latest[partnerCurrentMonth].partners||[]);
@@ -8025,7 +8061,7 @@ window.addEventListener("DOMContentLoaded",()=>{
       }
     });
 
-    try{localStorage.setItem(MARKETING_KEY,JSON.stringify(marketingStore));}catch(e){}
+    try{dashboardCache.set(MARKETING_KEY,JSON.stringify(marketingStore));}catch(e){}
   }
 
   async function persistMarketingCurrentMonthNow(){
@@ -8161,7 +8197,7 @@ window.addEventListener("DOMContentLoaded",()=>{
   }
 
   try{
-    const saved=localStorage.getItem(MARKETING_KEY);
+    const saved=dashboardCache.get(MARKETING_KEY);
     if(saved) marketingStore=JSON.parse(saved)||{};
   }catch(e){}
 
@@ -8217,7 +8253,7 @@ window.addEventListener("DOMContentLoaded",()=>{
   }
 
   if(marketingMigrationChanged){
-    try{localStorage.setItem(MARKETING_KEY,JSON.stringify(marketingStore));}catch(e){}
+    try{dashboardCache.set(MARKETING_KEY,JSON.stringify(marketingStore));}catch(e){}
   }
 
   function updateMarketingMonthLabels(){
@@ -8239,7 +8275,7 @@ window.addEventListener("DOMContentLoaded",()=>{
     const d=e.detail||{};
     if(d.dashboard!=="marketing" || d.month!==marketingCurrentMonth) return;
     try{
-      const latest=JSON.parse(localStorage.getItem(MARKETING_KEY)||"{}")||{};
+      const latest=JSON.parse(dashboardCache.get(MARKETING_KEY)||"{}")||{};
       if(!latest[marketingCurrentMonth]) return;
       marketingStore=latest;
       const row=latest[marketingCurrentMonth]||{};
@@ -8360,7 +8396,7 @@ window.addEventListener("DOMContentLoaded",()=>{
 
   function salesEmployeeDefaults(){
     try{
-      const salesStore=JSON.parse(localStorage.getItem("utoCapitalManagementMonthlyDataV1")||"{}")||{};
+      const salesStore=JSON.parse(dashboardCache.get("utoCapitalManagementMonthlyDataV1")||"{}")||{};
       const sm=localStorage.getItem("utoCapitalCurrentMonth");
       const months=Object.keys(salesStore).sort();
       const data=(sm&&salesStore[sm]) || (months.length?salesStore[months[months.length-1]]:null);
@@ -8373,7 +8409,7 @@ window.addEventListener("DOMContentLoaded",()=>{
   }
 
   function loadStore(){
-    try{trustpilotStore=JSON.parse(localStorage.getItem(TRUSTPILOT_KEY)||"{}")||{}}catch(e){trustpilotStore={}}
+    try{trustpilotStore=JSON.parse(dashboardCache.get(TRUSTPILOT_KEY)||"{}")||{}}catch(e){trustpilotStore={}}
     if(!trustpilotStore[trustpilotCurrentMonth]){
       const months=Object.keys(trustpilotStore).filter(m=>/^\d{4}-\d{2}$/.test(m)).sort();
       const prev=months.length?trustpilotStore[months[months.length-1]]:null;
@@ -8405,7 +8441,7 @@ window.addEventListener("DOMContentLoaded",()=>{
       employees:clone(trustpilotEmployees),
       totalReviews:Math.floor(Number(trustpilotTotalReviews||0))
     };
-    localStorage.setItem(TRUSTPILOT_KEY,JSON.stringify(trustpilotStore));
+    dashboardCache.set(TRUSTPILOT_KEY,JSON.stringify(trustpilotStore));
   }
 
   function setPeriod(){
@@ -8742,7 +8778,7 @@ window.addEventListener("DOMContentLoaded",()=>{
 
   function saveSocial(){
     socialStore[socialCurrentMonth]={channels:clone(socialChannels)};
-    try{localStorage.setItem(SOCIAL_KEY,JSON.stringify(socialStore));}catch(e){}
+    try{dashboardCache.set(SOCIAL_KEY,JSON.stringify(socialStore));}catch(e){}
   }
   function blankSocialMonth(){
     return {channels:socialChannels.map(c=>({id:c.id,name:c.name,followers:c.followers,postsMonth:0}))};
@@ -8808,7 +8844,7 @@ window.addEventListener("DOMContentLoaded",()=>{
   }
 
   try{
-    const saved=localStorage.getItem(SOCIAL_KEY);
+    const saved=dashboardCache.get(SOCIAL_KEY);
     if(saved)socialStore=JSON.parse(saved)||{};
   }catch(e){}
   Object.keys(socialStore).forEach(m=>{
@@ -8823,7 +8859,7 @@ window.addEventListener("DOMContentLoaded",()=>{
     const d=e.detail||{};
     if(d.dashboard!=="social" || d.month!==socialCurrentMonth) return;
     try{
-      const latest=JSON.parse(localStorage.getItem(SOCIAL_KEY)||"{}")||{};
+      const latest=JSON.parse(dashboardCache.get(SOCIAL_KEY)||"{}")||{};
       if(!latest[socialCurrentMonth]) return;
       socialStore=latest;
       socialChannels=normalizeChannels(latest[socialCurrentMonth].channels||[]);
@@ -9007,9 +9043,9 @@ window.addEventListener("DOMContentLoaded",()=>{
       if(error) throw error;
 
       if(data?.data){
-        localStorage.setItem(window.UTO_MEETING_KEY,JSON.stringify(data.data));
+        dashboardCache.set(window.UTO_MEETING_KEY,JSON.stringify(data.data));
       }else{
-        localStorage.removeItem(window.UTO_MEETING_KEY);
+        dashboardCache.delete(window.UTO_MEETING_KEY);
       }
       window.utoUpdateMeetingHeader?.();
       window.utoRenderMeetingHistory?.();
@@ -9064,8 +9100,7 @@ window.addEventListener("DOMContentLoaded",()=>{
   };
 
   let session = null;
-  let suppressCloudMirror = false;
-  const originalSetItem = Storage.prototype.setItem;
+  let authResetPending = false;
 
   const cloudDot = () => document.getElementById("cloudDot");
   const cloudStatus = () => document.getElementById("cloudStatus");
@@ -9091,7 +9126,7 @@ window.addEventListener("DOMContentLoaded",()=>{
 
   window.utoSetLiveSaveStatus=setLiveSaveStatus;
 
-  const UTO_BUILD_ID="2026-09-03-rm-v23-uuid-noindex";
+  const UTO_BUILD_ID="2026-12-10-frontend-security";
 
   function updateBuildBadge(text=null){
     const el=document.getElementById("buildBadge");
@@ -9151,7 +9186,7 @@ window.addEventListener("DOMContentLoaded",()=>{
     trustpilot:{key:TRUSTPILOT_KEY,monthKey:"utoTrustpilotCurrentMonth",pickerId:"trustpilotMonthPicker",arrays:{employees:"employees"}}
   };
 
-  function parseStore(key){try{return JSON.parse(localStorage.getItem(key)||"{}")||{}}catch(e){return {}}}
+  function parseStore(key){try{return JSON.parse(dashboardCache.get(key)||"{}")||{}}catch(e){return {}}}
   function currentDashboardMonth(d){
     const c=dashboardConfig[d];
     if(!c)return null;
@@ -9193,7 +9228,9 @@ window.addEventListener("DOMContentLoaded",()=>{
     document.querySelectorAll("[data-audit-dashboard]").forEach(el=>{
       const d=el.dataset.auditDashboard, m=currentDashboardMonth(d);
       const a=auditCache[auditKey(d,m)];
-      el.innerHTML=a?`Last Updated: <strong>${formatAuditTime(a.updated_at)} · ${String(a.updated_by||"Admin")}</strong>`:`Last Updated: <strong>—</strong>`;
+      const stamp=document.createElement("strong");
+      stamp.textContent=a?`${formatAuditTime(a.updated_at)} · ${String(a.updated_by||"Admin")}`:"—";
+      el.replaceChildren("Last Updated: ",stamp);
     });
   }
   window.utoUpdateAuditDisplays=updateAuditDisplays;
@@ -9420,11 +9457,11 @@ window.addEventListener("DOMContentLoaded",()=>{
   }
 
   function refreshFieldSignature(){
-    const known=sessionStorage.getItem("utoSharedCloudSig");
+    const known=dashboardCache.get("utoSharedCloudSig");
     if(!known || !known.includes("|FIELDS|")) return;
     const baseSig=known.split("|FIELDS|")[0];
     const fSig=JSON.stringify(fieldRowsCache.map(r=>[r.dashboard,r.month,r.entity_type,r.entity_id,r.field,r.value,r.updated_at]));
-    sessionStorage.setItem("utoSharedCloudSig",baseSig+"|FIELDS|"+fSig);
+    dashboardCache.set("utoSharedCloudSig",baseSig+"|FIELDS|"+fSig);
   }
 
   function applyRealtimeFieldRow(row){
@@ -9437,7 +9474,7 @@ window.addEventListener("DOMContentLoaded",()=>{
     const stores=currentLocalStores();
     applyFieldRows(stores,[row]);
     const cfg=dashboardConfig[row.dashboard];
-    originalSetItem.call(localStorage,cfg.key,JSON.stringify(stores[row.dashboard]));
+    dashboardCache.set(cfg.key,JSON.stringify(stores[row.dashboard]));
 
     markAudit(row);
     refreshNotesUI();
@@ -9555,11 +9592,11 @@ window.addEventListener("DOMContentLoaded",()=>{
     });
     // Mark our own field change as already known, so switching back to this tab does
     // not cause an unnecessary reload. Changes from other managers still reload on focus.
-    const known=sessionStorage.getItem("utoSharedCloudSig");
+    const known=dashboardCache.get("utoSharedCloudSig");
     if(known&&known.includes("|FIELDS|")){
       const baseSig=known.split("|FIELDS|")[0];
       const fSig=JSON.stringify(fieldRowsCache.map(r=>[r.dashboard,r.month,r.entity_type,r.entity_id,r.field,r.value,r.updated_at]));
-      sessionStorage.setItem("utoSharedCloudSig",baseSig+"|FIELDS|"+fSig);
+      dashboardCache.set("utoSharedCloudSig",baseSig+"|FIELDS|"+fSig);
     }
     const savedBy=(data&&data.length&&data[data.length-1]?.updated_by) || window.utoCurrentUserLabel();
     setLiveSaveStatus("saved","Saved ✓ by "+savedBy);
@@ -9585,7 +9622,7 @@ window.addEventListener("DOMContentLoaded",()=>{
   function writeNotesLocal(dashboard,text){
     const cfg=dashboardConfig[dashboard], month=currentDashboardMonth(dashboard); if(!cfg||!month)return null;
     const store=parseStore(cfg.key); if(!store[month])store[month]=blankFromLatest(dashboard,store,month);
-    store[month].notes=text; originalSetItem.call(localStorage,cfg.key,JSON.stringify(store)); return month;
+    store[month].notes=text; dashboardCache.set(cfg.key,JSON.stringify(store)); return month;
   }
   function refreshNotesUI(){
     Object.keys(dashboardConfig).forEach(d=>{
@@ -9644,7 +9681,7 @@ window.addEventListener("DOMContentLoaded",()=>{
       let baseline=null;
       try{
         const cfg=dashboardConfig[dashboard];
-        const local=cfg?JSON.parse(localStorage.getItem(cfg.key)||"{}"):{};
+        const local=cfg?JSON.parse(dashboardCache.get(cfg.key)||"{}"):{};
         baseline=local?.[month] || null;
       }catch(e){}
       if(!baseline) return null;
@@ -9691,14 +9728,6 @@ window.addEventListener("DOMContentLoaded",()=>{
     return true;
   }
 
-  // v53: localStorage remains the browser cache only. User edits are saved through
-  // granular field rows, so another manager's unrelated changes cannot be overwritten.
-  async function mirrorLocalStorage(key,value) { return true; }
-
-  Storage.prototype.setItem = function(key,value) {
-    originalSetItem.call(this,key,value);
-  };
-
   async function fetchCloudRows() {
     const {data,error}=await client
       .from("dashboard_state")
@@ -9744,21 +9773,14 @@ window.addEventListener("DOMContentLoaded",()=>{
       const fields=await fetchFieldRows();
       if(!rows.length && !fields.length) return true;
       const stores=applyFieldRows(storesFromRemote(rows),fields);
-      suppressCloudMirror=true;
-      if(Object.keys(stores.sales).length){
-        const salesPayload=JSON.stringify(stores.sales);
-        originalSetItem.call(localStorage,SALES_KEY,salesPayload);
-        originalSetItem.call(localStorage,"utoCapitalManagementMonthlyDataBackupV1",salesPayload);
-      }
-      if(Object.keys(stores.partner).length) originalSetItem.call(localStorage,PARTNER_KEY,JSON.stringify(stores.partner));
-      if(Object.keys(stores.marketing).length) originalSetItem.call(localStorage,MARKETING_KEY,JSON.stringify(stores.marketing));
-      if(Object.keys(stores.social).length) originalSetItem.call(localStorage,SOCIAL_KEY,JSON.stringify(stores.social));
-      if(Object.keys(stores.trustpilot).length) originalSetItem.call(localStorage,TRUSTPILOT_KEY,JSON.stringify(stores.trustpilot));
-      suppressCloudMirror=false;
+      if(Object.keys(stores.sales).length) dashboardCache.set(SALES_KEY,JSON.stringify(stores.sales));
+      if(Object.keys(stores.partner).length) dashboardCache.set(PARTNER_KEY,JSON.stringify(stores.partner));
+      if(Object.keys(stores.marketing).length) dashboardCache.set(MARKETING_KEY,JSON.stringify(stores.marketing));
+      if(Object.keys(stores.social).length) dashboardCache.set(SOCIAL_KEY,JSON.stringify(stores.social));
+      if(Object.keys(stores.trustpilot).length) dashboardCache.set(TRUSTPILOT_KEY,JSON.stringify(stores.trustpilot));
       refreshNotesUI();updateAuditDisplays();
       return true;
     }catch(err){
-      suppressCloudMirror=false;
       console.error("Meeting preparation error",err);
       return false;
     }
@@ -9794,20 +9816,14 @@ window.addEventListener("DOMContentLoaded",()=>{
       const sig=remoteSignature(rows)+"|FIELDS|"+JSON.stringify(
         fields.map(r=>[r.dashboard,r.month,r.entity_type,r.entity_id,r.field,r.value,r.updated_at])
       );
-      const lastSig=sessionStorage.getItem("utoSharedCloudSig");
+      const lastSig=dashboardCache.get("utoSharedCloudSig");
 
       // Remote + field overlay is authoritative. Write it first.
-      suppressCloudMirror=true;
-      if(Object.keys(stores.sales).length){
-        const salesPayload=JSON.stringify(stores.sales);
-        originalSetItem.call(localStorage,SALES_KEY,salesPayload);
-        originalSetItem.call(localStorage,"utoCapitalManagementMonthlyDataBackupV1",salesPayload);
-      }
-      if(Object.keys(stores.partner).length) originalSetItem.call(localStorage,PARTNER_KEY,JSON.stringify(stores.partner));
-      if(Object.keys(stores.marketing).length) originalSetItem.call(localStorage,MARKETING_KEY,JSON.stringify(stores.marketing));
-      if(Object.keys(stores.social).length) originalSetItem.call(localStorage,SOCIAL_KEY,JSON.stringify(stores.social));
-      if(Object.keys(stores.trustpilot).length) originalSetItem.call(localStorage,TRUSTPILOT_KEY,JSON.stringify(stores.trustpilot));
-      suppressCloudMirror=false;
+      if(Object.keys(stores.sales).length) dashboardCache.set(SALES_KEY,JSON.stringify(stores.sales));
+      if(Object.keys(stores.partner).length) dashboardCache.set(PARTNER_KEY,JSON.stringify(stores.partner));
+      if(Object.keys(stores.marketing).length) dashboardCache.set(MARKETING_KEY,JSON.stringify(stores.marketing));
+      if(Object.keys(stores.social).length) dashboardCache.set(SOCIAL_KEY,JSON.stringify(stores.social));
+      if(Object.keys(stores.trustpilot).length) dashboardCache.set(TRUSTPILOT_KEY,JSON.stringify(stores.trustpilot));
 
       // IMPORTANT: always rehydrate the visible dashboards after a successful
       // cloud pull. The signature is only for change detection/status now.
@@ -9823,7 +9839,7 @@ window.addEventListener("DOMContentLoaded",()=>{
 
       refreshNotesUI();
       updateAuditDisplays();
-      sessionStorage.setItem("utoSharedCloudSig",sig);
+      dashboardCache.set("utoSharedCloudSig",sig);
 
       setCloudStatus(
         "Shared data online · multi-user safe",
@@ -9842,7 +9858,6 @@ window.addEventListener("DOMContentLoaded",()=>{
 
       return false;
     } catch(err) {
-      suppressCloudMirror=false;
       console.error("Supabase load error",err);
       setCloudStatus("Database error","error",err.message || "Unable to read shared data");
       setLiveSaveStatus("error","Sync error · keeping last good data");
@@ -9854,16 +9869,15 @@ window.addEventListener("DOMContentLoaded",()=>{
     const s=await currentSession();
     if(!s){openLogin();return;}
     const rows=[
-      ...rowsFromStore("sales",localStorage.getItem(SALES_KEY)),
-      ...rowsFromStore("partner",localStorage.getItem(PARTNER_KEY)),
-      ...rowsFromStore("marketing",localStorage.getItem(MARKETING_KEY)),
-      ...rowsFromStore("social",localStorage.getItem(SOCIAL_KEY)),
-      ...rowsFromStore("trustpilot",localStorage.getItem(TRUSTPILOT_KEY))
+      ...rowsFromStore("sales",dashboardCache.get(SALES_KEY)),
+      ...rowsFromStore("partner",dashboardCache.get(PARTNER_KEY)),
+      ...rowsFromStore("marketing",dashboardCache.get(MARKETING_KEY)),
+      ...rowsFromStore("social",dashboardCache.get(SOCIAL_KEY)),
+      ...rowsFromStore("trustpilot",dashboardCache.get(TRUSTPILOT_KEY))
     ];
     const ok=await upsertRows(rows);
     if(ok){
-      sessionStorage.setItem("utoSharedCloudSig",remoteSignature(rows));
-      sessionStorage.removeItem("utoSharedCloudReloadAt");
+      dashboardCache.set("utoSharedCloudSig",remoteSignature(rows));
       showToast("Current browser data published");
     }
   }
@@ -9915,18 +9929,33 @@ window.addEventListener("DOMContentLoaded",()=>{
     showToast("Admin mode enabled");
   }
 
+  function resetDashboardSession() {
+    if(authResetPending) return;
+    authResetPending=true;
+    dashboardCache.clear();
+    clearLegacyDashboardCache();
+    document.body.style.visibility="hidden";
+    // Discard the rendered views and reload using the new auth state.
+    location.reload();
+  }
+
   async function doLogout() {
-    await client.auth.signOut();
-    session=null;
-    applyAuthUI();
-    showToast("Viewer mode enabled");
+    const button=document.getElementById("adminLogoutBtn");
+    button.disabled=true;
+    try {
+      const {error}=await client.auth.signOut();
+      if(error) throw error;
+      resetDashboardSession();
+    } catch (error) {
+      console.error("Dashboard sign-out failed",error);
+      showToast("Sign-out failed. Please try again.");
+      button.disabled=false;
+    }
   }
 
   async function boot() {
     const syncRepairBuild="2026-08-20-sync2-month-repair";
     if(localStorage.getItem("utoSyncRepairBuild")!==syncRepairBuild){
-      sessionStorage.removeItem("utoSharedCloudSig");
-
       // Repair missing dashboard month selectors before the first cloud pull.
       Object.keys(dashboardConfig).forEach(d=>currentDashboardMonth(d));
 
@@ -10016,9 +10045,14 @@ window.addEventListener("DOMContentLoaded",()=>{
     });
   }
 
-  client.auth.onAuthStateChange((_event,newSession)=>{
+  client.auth.onAuthStateChange((event,newSession)=>{
+    const previousUserId=session?.user?.id;
     session=newSession || null;
-    setTimeout(applyAuthUI,0);
+    if(event==="SIGNED_OUT" || (previousUserId && previousUserId!==session?.user?.id)){
+      resetDashboardSession();
+      return;
+    }
+    if(!authResetPending) setTimeout(applyAuthUI,0);
   });
 
   window.addEventListener("load",boot);
