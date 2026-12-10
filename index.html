@@ -3113,7 +3113,7 @@ clearLegacyDashboardCache();
 
   window.utoUpdateMeetingHeader=function(){
     const label=window.utoMeetingLastShortLabel();
-    document.querySelectorAll(".meeting-last-value").forEach(el=>{
+    document.querySelectorAll(".meeting-last-value:not(#rmLastSnapshotLabel)").forEach(el=>{
       el.textContent=label||"No snapshot yet";
     });
   };
@@ -3188,7 +3188,7 @@ clearLegacyDashboardCache();
     );
     if(!ok) return;
 
-    const buttons=[...document.querySelectorAll(".save-meeting-btn")];
+    const buttons=[...document.querySelectorAll(".save-meeting-btn:not(#rmSaveSnapshotBtn)")];
     buttons.forEach(b=>{b.disabled=true;b.dataset.oldText=b.textContent;b.textContent="Saving…";});
 
     try{
@@ -3244,10 +3244,10 @@ clearLegacyDashboardCache();
   document.addEventListener("DOMContentLoaded",()=>{
     window.utoUpdateMeetingHeader();
     window.utoRenderMeetingHistory();
-    document.querySelectorAll(".save-meeting-btn").forEach(btn=>{
+    document.querySelectorAll(".save-meeting-btn:not(#rmSaveSnapshotBtn)").forEach(btn=>{
       btn.addEventListener("click",()=>saveMeetingSnapshot(btn));
     });
-    document.querySelectorAll(".meeting-history-btn").forEach(btn=>btn.addEventListener("click",openMeetingHistory));
+    document.querySelectorAll(".meeting-history-btn:not(#rmSnapshotHistoryBtn)").forEach(btn=>btn.addEventListener("click",openMeetingHistory));
     document.getElementById("meetingHistoryClose")?.addEventListener("click",closeMeetingHistory);
     document.getElementById("meetingHistoryBackdrop")?.addEventListener("click",e=>{if(e.target.id==="meetingHistoryBackdrop")closeMeetingHistory()});
   });
@@ -9930,7 +9930,7 @@ window.addEventListener("DOMContentLoaded",()=>{
     if(logout) logout.hidden=!loggedIn;
     if(publish) publish.hidden=true;
     if(auditBtn) auditBtn.hidden=!loggedIn;
-    document.querySelectorAll(".save-meeting-btn").forEach(b=>b.hidden=!loggedIn);
+    document.querySelectorAll(".save-meeting-btn:not(#rmSaveSnapshotBtn)").forEach(b=>b.hidden=!loggedIn);
     document.querySelectorAll(".save-notes-btn").forEach(b=>b.hidden=!loggedIn);
     updateAuditDisplays();
     setCloudStatus(fieldSyncReady===false?"Shared data online · legacy save mode":"Shared data online","online",loggedIn?(session.user.email||"Admin"):"Viewer mode");
