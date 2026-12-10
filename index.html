@@ -4217,14 +4217,7 @@ function applyMonth(monthKey){
  team=cloneData(monthStore[monthKey].team);
  countries=cloneData(monthStore[monthKey].countries);
 
- const label=monthLabel(monthKey);
- const range=fullMonthRange(monthKey);
- document.getElementById("periodDisplay").textContent=range;
- document.getElementById("monthSalesLabel").textContent=label.split(" ")[0].toUpperCase()+" TOTAL DEPOSIT";
- const monthNetDepositLabel=document.getElementById("monthNetDepositLabel");
- if(monthNetDepositLabel) monthNetDepositLabel.textContent=label.split(" ")[0].toUpperCase()+" NET DEPOSIT";
- document.getElementById("teamTargetMonth").textContent=label+" Team Target";
- document.querySelectorAll(".sharedPeriodText").forEach(el=>el.textContent=range);
+ updateSalesMonthLabels(monthKey);
 
  render();
  renderCountries();
@@ -4239,19 +4232,25 @@ function persistMonthAfterEdit(){
  try{const payload=JSON.stringify(monthStore);dashboardCache.set(MONTH_STORAGE_KEY,payload);}catch(e){}
 }
 
+function updateSalesMonthLabels(monthKey){
+ document.getElementById("monthPicker").value=monthKey;
+ const label=monthLabel(monthKey);
+ const range=fullMonthRange(monthKey);
+ document.getElementById("periodDisplay").textContent=range;
+ document.getElementById("monthSalesLabel").textContent=label.split(" ")[0].toUpperCase()+" TOTAL DEPOSIT";
+ const monthNetDepositLabel=document.getElementById("monthNetDepositLabel");
+ if(monthNetDepositLabel) monthNetDepositLabel.textContent=label.split(" ")[0].toUpperCase()+" NET DEPOSIT";
+ document.getElementById("teamTargetMonth").textContent=label+" Team Target";
+ document.querySelectorAll(".sharedPeriodText").forEach(el=>el.textContent=range);
+}
+
 loadMonthStore();
 
 if(monthStore[currentMonth]){
  team=cloneData(monthStore[currentMonth].team);
  countries=cloneData(monthStore[currentMonth].countries);
 }
-document.getElementById("monthPicker").value=currentMonth;
-document.getElementById("periodDisplay").textContent=fullMonthRange(currentMonth);
-document.getElementById("monthSalesLabel").textContent=monthLabel(currentMonth).split(" ")[0].toUpperCase()+" TOTAL DEPOSIT";
-const monthNetDepositLabel=document.getElementById("monthNetDepositLabel");
-if(monthNetDepositLabel) monthNetDepositLabel.textContent=monthLabel(currentMonth).split(" ")[0].toUpperCase()+" NET DEPOSIT";
-document.getElementById("teamTargetMonth").textContent=monthLabel(currentMonth)+" Team Target";
-document.querySelectorAll(".sharedPeriodText").forEach(el=>el.textContent=fullMonthRange(currentMonth));
+updateSalesMonthLabels(currentMonth);
 render();
 renderCountries();
 
@@ -4265,7 +4264,7 @@ window.addEventListener("uto-before-meeting-snapshot",()=>{try{persistMonthAfter
 window.addEventListener("uto-meeting-state-changed",()=>{try{render();}catch(e){}});
 window.addEventListener("uto-realtime-dashboard-updated",e=>{
  const d=e.detail||{};
- if(d.dashboard!=="sales" || d.month!==currentMonth) return;
+ if(d.dashboard!=="sales" || (!d.fullSync && d.month!==currentMonth)) return;
 
  try{
    const row=d.row;
@@ -4322,7 +4321,12 @@ window.addEventListener("uto-realtime-dashboard-updated",e=>{
      }catch(err){}
    }else{
      const latest=JSON.parse(dashboardCache.get(MONTH_STORAGE_KEY)||"{}")||{};
-     if(!latest[currentMonth]) return;
+     if(!latest[d.month]) return;
+     if(d.month!==currentMonth){
+       currentMonth=d.month;
+       dailyBaselineTeam=null;
+       updateSalesMonthLabels(currentMonth);
+     }
      monthStore=latest;
      team=cloneData(latest[currentMonth].team||[]);
      countries=cloneData(latest[currentMonth].countries||[]);
@@ -7657,10 +7661,15 @@ window.addEventListener("DOMContentLoaded",()=>{
   window.addEventListener("uto-meeting-state-changed",()=>{try{renderPartner();}catch(e){}});
   window.addEventListener("uto-realtime-dashboard-updated",e=>{
     const d=e.detail||{};
-    if(d.dashboard!=="partner" || d.month!==partnerCurrentMonth) return;
+    if(d.dashboard!=="partner" || (!d.fullSync && d.month!==partnerCurrentMonth)) return;
     try{
       const latest=JSON.parse(dashboardCache.get(PARTNER_STORAGE_KEY)||"{}")||{};
-      if(!latest[partnerCurrentMonth]) return;
+      if(!latest[d.month]) return;
+      if(d.month!==partnerCurrentMonth){
+        partnerCurrentMonth=d.month;
+        partnerDailyBaseline=null;
+        updatePartnerMonthLabels();
+      }
       partnerMonthStore=latest;
       partners=clone(latest[partnerCurrentMonth].partners||[]);
       renderPartner();
@@ -8273,10 +8282,16 @@ window.addEventListener("DOMContentLoaded",()=>{
   window.addEventListener("uto-meeting-state-changed",()=>{try{renderMarketing();}catch(e){}});
   window.addEventListener("uto-realtime-dashboard-updated",e=>{
     const d=e.detail||{};
-    if(d.dashboard!=="marketing" || d.month!==marketingCurrentMonth) return;
+    if(d.dashboard!=="marketing" || (!d.fullSync && d.month!==marketingCurrentMonth)) return;
     try{
       const latest=JSON.parse(dashboardCache.get(MARKETING_KEY)||"{}")||{};
-      if(!latest[marketingCurrentMonth]) return;
+      if(!latest[d.month]) return;
+      if(d.month!==marketingCurrentMonth){
+        marketingCurrentMonth=d.month;
+        marketingDailyBaseline=null;
+        marketingYesterdayBaseline=null;
+        updateMarketingMonthLabels();
+      }
       marketingStore=latest;
       const row=latest[marketingCurrentMonth]||{};
       campaigns=migrateCampaignList(row.campaigns||[]);
@@ -8573,8 +8588,12 @@ window.addEventListener("DOMContentLoaded",()=>{
   window.addEventListener("uto-meeting-state-changed",()=>{try{renderTrustpilot()}catch(e){}});
   window.addEventListener("uto-realtime-dashboard-updated",e=>{
     const d=e.detail||{};
-    if(d.dashboard!=="trustpilot" || d.month!==trustpilotCurrentMonth) return;
-    try{loadStore();renderTrustpilot()}catch(err){console.error("Trustpilot live refresh error",err)}
+    if(d.dashboard!=="trustpilot" || (!d.fullSync && d.month!==trustpilotCurrentMonth)) return;
+    try{
+      trustpilotCurrentMonth=d.month;
+      loadStore();
+      renderTrustpilot();
+    }catch(err){console.error("Trustpilot live refresh error",err)}
   });
 
   loadStore();
@@ -8857,10 +8876,17 @@ window.addEventListener("DOMContentLoaded",()=>{
   window.addEventListener("uto-meeting-state-changed",()=>{try{renderSocial();}catch(e){}});
   window.addEventListener("uto-realtime-dashboard-updated",e=>{
     const d=e.detail||{};
-    if(d.dashboard!=="social" || d.month!==socialCurrentMonth) return;
+    if(d.dashboard!=="social" || (!d.fullSync && d.month!==socialCurrentMonth)) return;
     try{
       const latest=JSON.parse(dashboardCache.get(SOCIAL_KEY)||"{}")||{};
-      if(!latest[socialCurrentMonth]) return;
+      if(!latest[d.month]) return;
+      if(d.month!==socialCurrentMonth){
+        socialCurrentMonth=d.month;
+        socialTodayBaseline=null;
+        socialYesterdayBaseline=null;
+        socialMonthBaseline=null;
+        document.getElementById("socialPeriodDisplay").textContent=fullMonthRange(socialCurrentMonth);
+      }
       socialStore=latest;
       socialChannels=normalizeChannels(latest[socialCurrentMonth].channels||[]);
       renderSocial();
