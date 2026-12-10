@@ -3155,7 +3155,7 @@ clearLegacyDashboardCache();
       row.className="meeting-history-row";
       const stat=(k,v,cls="")=>`<div class="history-delta"><div class="k">${k}</div><div class="v ${cls}">${v}</div></div>`;
       row.innerHTML=`
-        <div><div class="meeting-history-time">${window.utoFormatMeetingTime(snap.savedAt)}</div><div class="meeting-history-by">Saved by ${String(snap.savedBy||"Admin")}${i===0?" · Current baseline":""}</div></div>
+        <div><div class="meeting-history-time">${window.utoFormatMeetingTime(snap.savedAt)}</div><div class="meeting-history-by"></div></div>
         <div class="meeting-history-deltas">
           ${older?stat("Sales",historyMoney(sales),historyClass(sales)):stat("Sales","Baseline")}
           ${older?stat("Deposits",historyCount(deps),historyClass(deps)):stat("Deposits","—")}
@@ -3165,6 +3165,7 @@ clearLegacyDashboardCache();
           ${older?stat("SM Followers",historyCount(followers),historyClass(followers)):stat("SM Followers","—")}
           ${older?stat("Trustpilot",historyCount(tpReviews),historyClass(tpReviews)):stat("Trustpilot","—")}
         </div>`;
+      row.querySelector(".meeting-history-by").textContent="Saved by "+String(snap.savedBy||"Admin")+(i===0?" · Current baseline":"");
       box.appendChild(row);
     });
   };
@@ -4645,7 +4646,7 @@ window.addEventListener("DOMContentLoaded",()=>{
           : esc(r.note||"—");
         const actions=isViewer()
           ? ""
-          : `<button class="deposit-edit-btn" type="button" data-edit-deposit="${r.id}">Edit</button><button class="deposit-delete-btn" type="button" data-delete-deposit="${r.id}">Delete</button>`;
+          : `<button class="deposit-edit-btn" type="button" data-edit-deposit="${esc(r.id)}">Edit</button><button class="deposit-delete-btn" type="button" data-delete-deposit="${esc(r.id)}">Delete</button>`;
         return `<div class="deposit-history-row">
           <div class="deposit-history-date">${esc(r.deposit_date||"—")}</div>
           <div class="deposit-history-amount">${depMoney(r.amount)}</div>
@@ -5023,7 +5024,7 @@ window.addEventListener("DOMContentLoaded",()=>{
           : esc(r.note||"—");
         const actions=isViewer()
           ? ""
-          : `<button class="deposit-edit-btn" type="button" data-edit-withdrawal="${r.id}">Edit</button><button class="deposit-delete-btn" type="button" data-delete-withdrawal="${r.id}">Delete</button>`;
+          : `<button class="deposit-edit-btn" type="button" data-edit-withdrawal="${esc(r.id)}">Edit</button><button class="deposit-delete-btn" type="button" data-delete-withdrawal="${esc(r.id)}">Delete</button>`;
         return `<div class="deposit-history-row">
           <div class="deposit-history-date">${esc(r.withdrawal_date||"—")}</div>
           <div class="withdrawal-history-amount">${wdMoney(r.amount)}</div>
@@ -5645,12 +5646,12 @@ window.addEventListener("DOMContentLoaded",()=>{
       row.className="weekly-grid weekly-row";
       row.innerHTML=`
         <div class="weekly-rank" style="color:${performanceColor}">#${i+1}</div>
-        <div class="weekly-agent">${String(p.name||"Employee")}<small>Main Sales · same agent</small></div>
+        <div class="weekly-agent"><small>Main Sales · same agent</small></div>
         <div class="weekly-adjusted-target">
           <div class="weekly-adjusted-value">${money(p.adjustedTarget)}</div>
           <div class="weekly-target-breakdown">
             <span class="weekly-base-target-wrap">Base $
-              <input class="weekly-base-target-input" type="number" min="0" step="100" value="${Number(p.baseTarget||0)}" data-agent-id="${String(p.id)}">
+              <input class="weekly-base-target-input" type="number" min="0" step="100" value="${Number(p.baseTarget||0)}">
             </span>
             <span class="weekly-carry ${carryClass}">${carryLabel}</span>
           </div>
@@ -5659,6 +5660,8 @@ window.addEventListener("DOMContentLoaded",()=>{
         <div class="weekly-reach" style="color:${reach>0?"#16e58f":"#ff3b45"}">${reach.toFixed(2)}%</div>
         <div class="weekly-remaining">${money(remaining)}</div>
         <div class="weekly-deposits">${Number(p.weeklyDeposits||0).toLocaleString("en-US")}</div>`;
+      row.querySelector(".weekly-agent").prepend(document.createTextNode(String(p.name||"Employee")));
+      row.querySelector(".weekly-base-target-input").dataset.agentId=String(p.id);
       body.appendChild(row);
     });
     body.querySelectorAll(".weekly-base-target-input").forEach(input=>{
@@ -6139,7 +6142,7 @@ window.addEventListener("DOMContentLoaded",()=>{
     return currencies.map(c=>{
       const v=Number(totals[c]?.[key]||0);
       const cls=key==="profit_loss"?(v>0?"pos":v<0?"neg":""):"";
-      return `<span class="rm-currency-line ${cls}">${esc(c)} ${money(c,v,{signed:key==="profit_loss"||signed})}</span>`;
+      return `<span class="rm-currency-line ${cls}">${esc(c)} ${esc(money(c,v,{signed:key==="profit_loss"||signed}))}</span>`;
     }).join("");
   }
   function renderDeltaText(map){
@@ -6479,9 +6482,9 @@ window.addEventListener("DOMContentLoaded",()=>{
           <div><input data-rm-id="${esc(row.id)}" data-rm-field="customer_name" value="${esc(row.customer_name||"")}"></div>
           <div><input data-rm-id="${esc(row.id)}" data-rm-field="customer_id" value="${esc(row.customer_id||"")}"></div>
           <div><input data-rm-id="${esc(row.id)}" data-rm-field="account_id" value="${esc(row.account_id||"")}"></div>
-          <div class="rm-value-wrap"><input type="number" min="0" step="0.01" data-rm-id="${esc(row.id)}" data-rm-field="deposit" value="${Number(row.deposit||0)}"><span class="rm-delta ${depDelta>0?"pos":depDelta<0?"neg":""}">${depDelta===null?"—":money(currency,depDelta,{signed:true})} since snapshot</span></div>
-          <div class="rm-value-wrap"><input type="number" min="0" step="0.01" data-rm-id="${esc(row.id)}" data-rm-field="withdrawal" value="${Number(row.withdrawal||0)}"><span class="rm-delta ${wdDelta>0?"pos":wdDelta<0?"neg":""}">${wdDelta===null?"—":money(currency,wdDelta,{signed:true})} since snapshot</span></div>
-          <div class="rm-value-wrap"><input class="${Number(row.profit_loss||0)>0?"rm-pl-positive":Number(row.profit_loss||0)<0?"rm-pl-negative":""}" type="number" step="0.01" data-rm-id="${esc(row.id)}" data-rm-field="profit_loss" value="${Number(row.profit_loss||0)}"><span class="rm-delta ${plDelta>0?"pos":plDelta<0?"neg":""}">${plDelta===null?"—":money(currency,plDelta,{signed:true})} since snapshot</span></div>
+          <div class="rm-value-wrap"><input type="number" min="0" step="0.01" data-rm-id="${esc(row.id)}" data-rm-field="deposit" value="${Number(row.deposit||0)}"><span class="rm-delta ${depDelta>0?"pos":depDelta<0?"neg":""}">${depDelta===null?"—":esc(money(currency,depDelta,{signed:true}))} since snapshot</span></div>
+          <div class="rm-value-wrap"><input type="number" min="0" step="0.01" data-rm-id="${esc(row.id)}" data-rm-field="withdrawal" value="${Number(row.withdrawal||0)}"><span class="rm-delta ${wdDelta>0?"pos":wdDelta<0?"neg":""}">${wdDelta===null?"—":esc(money(currency,wdDelta,{signed:true}))} since snapshot</span></div>
+          <div class="rm-value-wrap"><input class="${Number(row.profit_loss||0)>0?"rm-pl-positive":Number(row.profit_loss||0)<0?"rm-pl-negative":""}" type="number" step="0.01" data-rm-id="${esc(row.id)}" data-rm-field="profit_loss" value="${Number(row.profit_loss||0)}"><span class="rm-delta ${plDelta>0?"pos":plDelta<0?"neg":""}">${plDelta===null?"—":esc(money(currency,plDelta,{signed:true}))} since snapshot</span></div>
           <div><input maxlength="3" data-rm-id="${esc(row.id)}" data-rm-field="currency" value="${esc(currency)}"></div>
           <div><button class="rm-delete-btn" type="button" data-rm-delete="${esc(row.id)}">×</button></div>`;
       }else{
@@ -6489,9 +6492,9 @@ window.addEventListener("DOMContentLoaded",()=>{
           <div class="rm-view-cell">${esc(row.customer_name||"—")}</div>
           <div class="rm-view-cell">${esc(row.customer_id||"—")}</div>
           <div class="rm-view-cell">${esc(row.account_id||"—")}</div>
-          <div class="rm-value-wrap"><div class="rm-view-cell">${money(currency,row.deposit)}</div><span class="rm-delta ${depDelta>0?"pos":depDelta<0?"neg":""}">${depDelta===null?"—":money(currency,depDelta,{signed:true})} since snapshot</span></div>
-          <div class="rm-value-wrap"><div class="rm-view-cell">${money(currency,row.withdrawal)}</div><span class="rm-delta ${wdDelta>0?"pos":wdDelta<0?"neg":""}">${wdDelta===null?"—":money(currency,wdDelta,{signed:true})} since snapshot</span></div>
-          <div class="rm-value-wrap"><div class="rm-view-cell ${Number(row.profit_loss||0)>0?"pos":Number(row.profit_loss||0)<0?"neg":""}">${money(currency,row.profit_loss,{signed:true})}</div><span class="rm-delta ${plDelta>0?"pos":plDelta<0?"neg":""}">${plDelta===null?"—":money(currency,plDelta,{signed:true})} since snapshot</span></div>
+          <div class="rm-value-wrap"><div class="rm-view-cell">${esc(money(currency,row.deposit))}</div><span class="rm-delta ${depDelta>0?"pos":depDelta<0?"neg":""}">${depDelta===null?"—":esc(money(currency,depDelta,{signed:true}))} since snapshot</span></div>
+          <div class="rm-value-wrap"><div class="rm-view-cell">${esc(money(currency,row.withdrawal))}</div><span class="rm-delta ${wdDelta>0?"pos":wdDelta<0?"neg":""}">${wdDelta===null?"—":esc(money(currency,wdDelta,{signed:true}))} since snapshot</span></div>
+          <div class="rm-value-wrap"><div class="rm-view-cell ${Number(row.profit_loss||0)>0?"pos":Number(row.profit_loss||0)<0?"neg":""}">${esc(money(currency,row.profit_loss,{signed:true}))}</div><span class="rm-delta ${plDelta>0?"pos":plDelta<0?"neg":""}">${plDelta===null?"—":esc(money(currency,plDelta,{signed:true}))} since snapshot</span></div>
           <div class="rm-view-cell">${esc(currency)}</div><div></div>`;
       }
       rowsEl.appendChild(el);
@@ -7960,15 +7963,15 @@ window.addEventListener("DOMContentLoaded",()=>{
             <div class="campaign-title">${escapeHtml(c.name)}</div>
             <div class="campaign-title-sub">Overall activation: ${percent(overallRate)} · ${c.activated.toLocaleString("en-US")} customers currently using this campaign</div>
           </div>
-          <button class="remove-campaign" type="button" data-id="${c.id}" title="Remove campaign">×</button>
+          <button class="remove-campaign" type="button" data-id="${escapeHtml(c.id)}" title="Remove campaign">×</button>
         </div>
 
         <div class="campaign-stage-grid">
-          <div class="campaign-stage"><label>Sent To</label><input type="number" min="0" step="1" value="${c.sent}" data-id="${c.id}" data-field="sent"></div>
-          <div class="campaign-stage"><label>Received</label><input type="number" min="0" step="1" value="${c.received}" data-id="${c.id}" data-field="received"></div>
-          <div class="campaign-stage"><label>Opened</label><input type="number" min="0" step="1" value="${c.opens}" data-id="${c.id}" data-field="opens"></div>
-          <div class="campaign-stage"><label>Clicked</label><input type="number" min="0" step="1" value="${c.clicks}" data-id="${c.id}" data-field="clicks"></div>
-          <div class="campaign-stage"><label>Activated / In Use</label><input type="number" min="0" step="1" value="${c.activated}" data-id="${c.id}" data-field="activated"></div>
+          <div class="campaign-stage"><label>Sent To</label><input type="number" min="0" step="1" value="${c.sent}" data-id="${escapeHtml(c.id)}" data-field="sent"></div>
+          <div class="campaign-stage"><label>Received</label><input type="number" min="0" step="1" value="${c.received}" data-id="${escapeHtml(c.id)}" data-field="received"></div>
+          <div class="campaign-stage"><label>Opened</label><input type="number" min="0" step="1" value="${c.opens}" data-id="${escapeHtml(c.id)}" data-field="opens"></div>
+          <div class="campaign-stage"><label>Clicked</label><input type="number" min="0" step="1" value="${c.clicks}" data-id="${escapeHtml(c.id)}" data-field="clicks"></div>
+          <div class="campaign-stage"><label>Activated / In Use</label><input type="number" min="0" step="1" value="${c.activated}" data-id="${escapeHtml(c.id)}" data-field="activated"></div>
         </div>
 
         <div class="campaign-funnel">
@@ -7980,9 +7983,9 @@ window.addEventListener("DOMContentLoaded",()=>{
         </div>
 
         <div class="campaign-results">
-          <div class="campaign-result"><label>Marketing Deposits</label><input type="number" min="0" step="1" value="${c.deposits}" data-id="${c.id}" data-field="deposits"></div>
-          <div class="campaign-result"><label>Ad Spend USD</label><input type="number" min="0" step="0.01" value="${c.spend}" data-id="${c.id}" data-field="spend"></div>
-          <div class="campaign-result"><label>Sales Generated USD</label><input type="number" min="0" step="0.01" value="${c.sales}" data-id="${c.id}" data-field="sales"></div>
+          <div class="campaign-result"><label>Marketing Deposits</label><input type="number" min="0" step="1" value="${c.deposits}" data-id="${escapeHtml(c.id)}" data-field="deposits"></div>
+          <div class="campaign-result"><label>Ad Spend USD</label><input type="number" min="0" step="0.01" value="${c.spend}" data-id="${escapeHtml(c.id)}" data-field="spend"></div>
+          <div class="campaign-result"><label>Sales Generated USD</label><input type="number" min="0" step="0.01" value="${c.sales}" data-id="${escapeHtml(c.id)}" data-field="sales"></div>
           <div class="campaign-result"><label>ROAS</label><div class="campaign-roas-box">${rowRoas===null?"—":rowRoas.toFixed(2)+"×"}</div></div>
         </div>
       `;
@@ -8512,12 +8515,20 @@ window.addEventListener("DOMContentLoaded",()=>{
       row.className="trustpilot-grid trustpilot-row";
       row.innerHTML=`
         <div class="trustpilot-rank">#${index+1}</div>
-        <div class="trustpilot-name">${String(e.name||"Employee").replace(/[&<>"']/g,s=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[s]))}</div>
-        <div><input class="trustpilot-review-input" type="number" min="0" step="1" value="${Math.max(0,Number(e.confirmed||0))}" data-id="${e.id}" aria-label="${e.name} confirmed reviews"></div>
+        <div class="trustpilot-name"></div>
+        <div><input class="trustpilot-review-input" type="number" min="0" step="1" value="${Math.max(0,Number(e.confirmed||0))}"></div>
         <div class="trustpilot-change ${!delta?"zero":""}">${delta===null?"—":(delta>0?"+":"")+Number(delta).toLocaleString("en-US")}</div>
         <div class="trustpilot-bonus">${money(Number(e.confirmed||0)*5)}</div>
-        <div><button class="remove-review-employee" type="button" data-id="${e.id}" aria-label="Remove ${e.name}">×</button></div>
+        <div><button class="remove-review-employee" type="button">×</button></div>
       `;
+      const name=String(e.name||"Employee");
+      row.querySelector(".trustpilot-name").textContent=name;
+      const reviews=row.querySelector(".trustpilot-review-input");
+      reviews.dataset.id=e.id;
+      reviews.setAttribute("aria-label",name+" confirmed reviews");
+      const remove=row.querySelector(".remove-review-employee");
+      remove.dataset.id=e.id;
+      remove.setAttribute("aria-label","Remove "+name);
       box.appendChild(row);
     });
 
@@ -8765,11 +8776,11 @@ window.addEventListener("DOMContentLoaded",()=>{
             <div class="social-channel-title">${escapeSocial(c.name)}</div>
             <div class="social-channel-sub">${audienceWord(c.name)} · Daily growth & publishing activity</div>
           </div>
-          <button class="remove-channel" type="button" data-id="${c.id}" title="Remove channel">×</button>
+          <button class="remove-channel" type="button" data-id="${escapeSocial(c.id)}" title="Remove channel">×</button>
         </div>
         <div class="social-channel-main">
-          <div class="social-edit"><label>Current ${audienceWord(c.name)}</label><input type="number" min="0" step="1" value="${c.followers}" data-id="${c.id}" data-field="followers"></div>
-          <div class="social-edit"><label>Posts This Month</label><input type="number" min="0" step="1" value="${c.postsMonth}" data-id="${c.id}" data-field="postsMonth"></div>
+          <div class="social-edit"><label>Current ${audienceWord(c.name)}</label><input type="number" min="0" step="1" value="${c.followers}" data-id="${escapeSocial(c.id)}" data-field="followers"></div>
+          <div class="social-edit"><label>Posts This Month</label><input type="number" min="0" step="1" value="${c.postsMonth}" data-id="${escapeSocial(c.id)}" data-field="postsMonth"></div>
         </div>
         <div class="social-compare">
           <div class="social-stat"><div class="k">Changes Since Last Meeting</div><div class="v ${deltaClass(fToday)}">${deltaText(fToday)}</div></div>
